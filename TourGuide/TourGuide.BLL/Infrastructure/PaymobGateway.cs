@@ -1,6 +1,7 @@
 ﻿using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TourGuide.BLL.Common;
 using TourGuide.BLL.DTOs.Payment;
@@ -12,8 +13,13 @@ public class PaymobGateway : IPaymobGateway
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
     private readonly PaymobOptions _options;
+    private readonly ILogger<PaymobGateway> _logger;
 
-    public PaymobGateway(IOptions<PaymobOptions> options) => _options = options.Value;
+    public PaymobGateway(IOptions<PaymobOptions> options, ILogger<PaymobGateway> logger)
+    {
+        _options = options.Value;
+        _logger = logger;
+    }
 
     public async Task<Result<string>> CreateCheckoutAsync(PaymobCheckoutRequest request, CancellationToken ct = default)
     {
@@ -42,14 +48,18 @@ public class PaymobGateway : IPaymobGateway
         message.Headers.Authorization = new AuthenticationHeaderValue("Token", _options.SecretKey);
         message.Content = JsonContent.Create(body);
 
+        const string failure = "Payment is not available right now. Try again later.";
+
         try
         {
             using var response = await Http.SendAsync(message, ct);
             var text = await response.Content.ReadAsStringAsync(ct);
 
             if (!response.IsSuccessStatusCode)
-                return Result<string>.Fail(ErrorCodes.Validation,
-                    $"Paymob error {(int)response.StatusCode}: {text}");
+            {
+                _logger.LogError("Paymob error {Status}: {Body}", (int)response.StatusCode, text);
+                return Result<string>.Fail(ErrorCodes.Validation, failure);
+            }
 
             using var json = JsonDocument.Parse(text);
             var clientSecret = json.RootElement.GetProperty("client_secret").GetString()!;
@@ -58,9 +68,10 @@ public class PaymobGateway : IPaymobGateway
                 $"{_options.BaseUrl}/unifiedcheckout/?publicKey={Uri.EscapeDataString(_options.PublicKey)}" +
                 $"&clientSecret={Uri.EscapeDataString(clientSecret)}");
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
-            return Result<string>.Fail(ErrorCodes.Validation, "Could not reach Paymob. Try again.");
+            _logger.LogError(ex, "Could not reach Paymob.");
+            return Result<string>.Fail(ErrorCodes.Validation, failure);
         }
     }
 }
