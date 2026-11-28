@@ -32,9 +32,11 @@
             <h2>Total to pay</h2>
             <p class="co-total">@Model.TotalText</p>
             <p class="co-deadline">Pay before @Model.PayBeforeText or the booking is cancelled.</p>
-            @* The card form and the Pay POST arrive in 2.9.b. *@
-            <button type="button" class="co-btn co-btn-primary" disabled title="Not available yet">Pay @Model.TotalText</button>
+            <partial name="_PayForm" model="Model.Pay" />
             <a asp-area="Tourist" asp-controller="Bookings" asp-action="Index" class="co-btn co-btn-light">Back to My Bookings</a>
         </aside>
     </div>
 </section>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

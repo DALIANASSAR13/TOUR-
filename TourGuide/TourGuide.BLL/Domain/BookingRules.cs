@@ -19,4 +19,8 @@ public static class BookingRules
     public const int MaxCommentLength = 1000;
     public const int MinRejectionReasonLength = 10;
     public const int MaxRejectionReasonLength = 500;
+
+    public const string CardNumberPattern = @"^[0-9]{13,19}$";
+    public const string CvvPattern = @"^[0-9]{3,4}$";
+    public const int MaxCardHolderNameLength = 100;
 }

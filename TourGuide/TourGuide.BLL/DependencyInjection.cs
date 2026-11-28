@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<IGuideProfileService, GuideProfileService>();
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IPaymentGateway, SimulatedPaymentGateway>();
         services.AddScoped<IReviewService, ReviewService>();
 
         return services;

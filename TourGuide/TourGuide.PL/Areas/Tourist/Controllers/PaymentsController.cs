@@ -1,8 +1,10 @@
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TourGuide.BLL.DTOs.Payment;
 using TourGuide.BLL.Services.Interfaces;
 using TourGuide.DAL.Constants;
+using TourGuide.PL.Extensions;
 using TourGuide.PL.Services;
 using TourGuide.PL.ViewModels;
 
@@ -23,7 +25,7 @@ public class PaymentsController : Controller
         _mapper = mapper;
     }
 
-    // GET /Tourist/Payments/Checkout/5 — FR-14. Read-only (NFR-05); a refused booking goes back to My Bookings.
+    // GET /Tourist/Payments/Checkout/5
     [HttpGet]
     public async Task<IActionResult> Checkout(int id, CancellationToken ct)
     {
@@ -37,6 +39,36 @@ public class PaymentsController : Controller
             return RedirectToAction("Index", "Bookings");
         }
 
-        return View(_mapper.Map<CheckoutViewModel>(result.Value));
+        var model = _mapper.Map<CheckoutViewModel>(result.Value);
+        model.Pay.BookingId = id;
+        return View(model);
+    }
+
+    // POST /Tourist/Payments/Pay
+    [HttpPost]
+    public async Task<IActionResult> Pay(PayViewModel model, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId)
+            return Challenge();
+
+        if (ModelState.IsValid)
+        {
+            var result = await _payments.PayAsync(userId, _mapper.Map<PaymentRequest>(model), ct);
+            if (result.Succeeded)
+                return View("Receipt", _mapper.Map<PaymentReceiptViewModel>(result.Value));
+
+            ModelState.AddResultErrors(result);
+        }
+
+        var checkout = await _payments.GetCheckoutAsync(userId, model.BookingId, ct);
+        if (!checkout.Succeeded)
+        {
+            TempData["BookingError"] = checkout.Message;
+            return RedirectToAction("Index", "Bookings");
+        }
+
+        var page = _mapper.Map<CheckoutViewModel>(checkout.Value);
+        page.Pay = model;
+        return View("Checkout", page);
     }
 }

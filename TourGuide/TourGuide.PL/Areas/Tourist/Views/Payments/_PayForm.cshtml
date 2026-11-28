@@ -1,0 +1,34 @@
+﻿@model PayViewModel
+
+<form asp-area="Tourist" asp-controller="Payments" asp-action="Pay" method="post" autocomplete="off">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" asp-for="BookingId" />
+
+    <div class="mb-2">
+        <label asp-for="CardHolderName">Name on card</label>
+        <input asp-for="CardHolderName" class="form-control" />
+        <span asp-validation-for="CardHolderName" class="text-danger"></span>
+    </div>
+    <div class="mb-2">
+        <label asp-for="CardNumber">Test card number</label>
+        <input asp-for="CardNumber" value="" class="form-control" inputmode="numeric" />
+        <span asp-validation-for="CardNumber" class="text-danger"></span>
+    </div>
+    <div class="mb-2">
+        <label asp-for="ExpiryMonth">Expiry month</label>
+        <input asp-for="ExpiryMonth" class="form-control" />
+        <span asp-validation-for="ExpiryMonth" class="text-danger"></span>
+    </div>
+    <div class="mb-2">
+        <label asp-for="ExpiryYear">Expiry year</label>
+        <input asp-for="ExpiryYear" class="form-control" />
+        <span asp-validation-for="ExpiryYear" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Cvv">CVV</label>
+        <input asp-for="Cvv" value="" class="form-control" inputmode="numeric" />
+        <span asp-validation-for="Cvv" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="co-btn co-btn-primary mb-2">Pay now</button>
+</form>

@@ -1,0 +1,16 @@
+﻿@model PaymentReceiptViewModel
+@{
+    ViewData["Title"] = "Receipt";
+}
+
+<link rel="stylesheet" href="~/css/Tourist/Checkout.css" asp-append-version="true" />
+
+<section class="co-page">
+    <h1 class="co-title">Payment successful</h1>
+    <div class="co-card">
+        <p>Amount: $@Model.Amount.ToString("0.00") USD</p>
+        <p>Transaction: @Model.TransactionReference</p>
+        <p>Paid at: @Model.PaidAtUtc.ToString("yyyy-MM-dd HH:mm") UTC</p>
+        <a asp-area="Tourist" asp-controller="Bookings" asp-action="Index" class="co-btn co-btn-light">My Bookings</a>
+    </div>
+</section>
