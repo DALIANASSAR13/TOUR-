@@ -1,10 +1,8 @@
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using TourGuide.BLL.DTOs.Payment;
 using TourGuide.BLL.Services.Interfaces;
 using TourGuide.DAL.Constants;
-using TourGuide.PL.Extensions;
 using TourGuide.PL.Services;
 using TourGuide.PL.ViewModels;
 
@@ -25,7 +23,6 @@ public class PaymentsController : Controller
         _mapper = mapper;
     }
 
-    // GET /Tourist/Payments/Checkout/5
     [HttpGet]
     public async Task<IActionResult> Checkout(int id, CancellationToken ct)
     {
@@ -39,36 +36,23 @@ public class PaymentsController : Controller
             return RedirectToAction("Index", "Bookings");
         }
 
-        var model = _mapper.Map<CheckoutViewModel>(result.Value);
-        model.Pay.BookingId = id;
-        return View(model);
+        return View(_mapper.Map<CheckoutViewModel>(result.Value));
     }
 
-    // POST /Tourist/Payments/Pay
     [HttpPost]
-    public async Task<IActionResult> Pay(PayViewModel model, CancellationToken ct)
+    public async Task<IActionResult> PayWithPaymob(int bookingId, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } userId)
             return Challenge();
 
-        if (ModelState.IsValid)
+        var siteUrl = $"{Request.Scheme}://{Request.Host}";
+        var result = await _payments.StartPaymobCheckoutAsync(userId, bookingId, siteUrl, ct);
+        if (!result.Succeeded)
         {
-            var result = await _payments.PayAsync(userId, _mapper.Map<PaymentRequest>(model), ct);
-            if (result.Succeeded)
-                return View("Receipt", _mapper.Map<PaymentReceiptViewModel>(result.Value));
-
-            ModelState.AddResultErrors(result);
-        }
-
-        var checkout = await _payments.GetCheckoutAsync(userId, model.BookingId, ct);
-        if (!checkout.Succeeded)
-        {
-            TempData["BookingError"] = checkout.Message;
+            TempData["BookingError"] = result.Message;
             return RedirectToAction("Index", "Bookings");
         }
 
-        var page = _mapper.Map<CheckoutViewModel>(checkout.Value);
-        page.Pay = model;
-        return View("Checkout", page);
+        return Redirect(result.Value!);
     }
 }

@@ -399,7 +399,7 @@ namespace TourGuide.DAL.Migrations
 
                     b.HasIndex("LanguageId");
 
-                    b.ToTable("GuideLanguages", (string)null);
+                    b.ToTable("GuideLanguages");
                 });
 
             modelBuilder.Entity("TourGuide.DAL.Entities.GuideProfile", b =>
@@ -496,7 +496,7 @@ namespace TourGuide.DAL.Migrations
 
                     b.HasIndex("SpecializationId");
 
-                    b.ToTable("GuideSpecializations", (string)null);
+                    b.ToTable("GuideSpecializations");
                 });
 
             modelBuilder.Entity("TourGuide.DAL.Entities.Language", b =>
@@ -517,7 +517,7 @@ namespace TourGuide.DAL.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Languages", (string)null);
+                    b.ToTable("Languages");
 
                     b.HasData(
                         new
@@ -604,6 +604,45 @@ namespace TourGuide.DAL.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TourGuide.DAL.Entities.PaymentAttempt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<long>("AmountCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("BookingId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ProcessedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<string>("TransactionId")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("Reference")
+                        .IsUnique();
+
+                    b.ToTable("PaymentAttempts", (string)null);
+                });
+
             modelBuilder.Entity("TourGuide.DAL.Entities.Review", b =>
                 {
                     b.Property<int>("Id")
@@ -665,7 +704,7 @@ namespace TourGuide.DAL.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Specializations", (string)null);
+                    b.ToTable("Specializations");
 
                     b.HasData(
                         new
@@ -837,6 +876,17 @@ namespace TourGuide.DAL.Migrations
                     b.HasOne("TourGuide.DAL.Entities.Booking", "Booking")
                         .WithOne("Payment")
                         .HasForeignKey("TourGuide.DAL.Entities.Payment", "BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+                });
+
+            modelBuilder.Entity("TourGuide.DAL.Entities.PaymentAttempt", b =>
+                {
+                    b.HasOne("TourGuide.DAL.Entities.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

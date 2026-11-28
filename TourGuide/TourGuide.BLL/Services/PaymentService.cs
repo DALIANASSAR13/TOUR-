@@ -1,10 +1,13 @@
 using AutoMapper;
 using FluentValidation;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 using TourGuide.BLL.Common;
 using TourGuide.BLL.Domain;
 using TourGuide.BLL.Domain.Interfaces;
 using TourGuide.BLL.DTOs.Payment;
 using TourGuide.BLL.Infrastructure;
+using TourGuide.BLL.Options;
 using TourGuide.BLL.Services.Interfaces;
 using TourGuide.DAL.Entities;
 using TourGuide.DAL.Enums;
@@ -21,9 +24,13 @@ public class PaymentService : IPaymentService
     private readonly TimeProvider _time;
     private readonly IPaymentGateway _gateway;
     private readonly IValidator<PaymentRequest> _validator;
+    private readonly IPaymobGateway _paymob;
+    private readonly UserManager<ApplicationUser> _users;
+    private readonly PaymobOptions _paymobOptions;
 
     public PaymentService(IUnitOfWork uow, IMapper mapper, IBookingStateMachine stateMachine, TimeProvider time,
-        IPaymentGateway gateway, IValidator<PaymentRequest> validator)
+        IPaymentGateway gateway, IValidator<PaymentRequest> validator,
+        IPaymobGateway paymob, UserManager<ApplicationUser> users, IOptions<PaymobOptions> paymobOptions)
     {
         _uow = uow;
         _mapper = mapper;
@@ -31,6 +38,9 @@ public class PaymentService : IPaymentService
         _time = time;
         _gateway = gateway;
         _validator = validator;
+        _paymob = paymob;
+        _users = users;
+        _paymobOptions = paymobOptions.Value;
     }
 
     // FR-14 checkout: owner only, payable status, before the deadline, not paid yet. Saves nothing.
@@ -59,7 +69,7 @@ public class PaymentService : IPaymentService
         return Result<CheckoutDto>.Ok(_mapper.Map<CheckoutDto>(booking));
     }
 
-    // FR-14 pay: charge, save the Payment and set the booking to Confirmed in one save.
+    // Simulated payment (FR-14).
     public async Task<Result<PaymentReceiptDto>> PayAsync(string touristId, PaymentRequest request, CancellationToken ct = default)
     {
         var validation = await _validator.ValidateAsync(request, ct);
@@ -103,5 +113,44 @@ public class PaymentService : IPaymentService
         }
 
         return Result<PaymentReceiptDto>.Ok(_mapper.Map<PaymentReceiptDto>(payment));
+    }
+
+    // Records the attempt, then asks Paymob for a checkout page. The booking is not confirmed here.
+    public async Task<Result<string>> StartPaymobCheckoutAsync(string touristId, int bookingId, string siteUrl,
+        CancellationToken ct = default)
+    {
+        var check = await GetCheckoutAsync(touristId, bookingId, ct);
+        if (!check.Succeeded)
+            return Result<string>.Fail(check.ErrorCode!, check.Message!);
+
+        var user = await _users.FindByIdAsync(touristId);
+        if (user is null || _paymobOptions.UsdToEgpRate <= 0)
+            return Result<string>.Fail(ErrorCodes.Validation, "Payment is not available right now.");
+
+        var attempt = new PaymentAttempt
+        {
+            BookingId = bookingId,
+            Reference = Guid.NewGuid().ToString(),
+            AmountCents = (long)Math.Round(check.Value!.TotalPrice * _paymobOptions.UsdToEgpRate * 100,
+                MidpointRounding.AwayFromZero),
+            CreatedAtUtc = _time.GetUtcNow().UtcDateTime
+        };
+        await _uow.PaymentAttempts.AddAsync(attempt, ct);
+        await _uow.SaveChangesAsync(ct);
+
+        var names = user.FullName.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        var callbackUrl = string.IsNullOrWhiteSpace(_paymobOptions.PublicBaseUrl)
+            ? siteUrl
+            : _paymobOptions.PublicBaseUrl.TrimEnd('/');
+
+        return await _paymob.CreateCheckoutAsync(new PaymobCheckoutRequest(
+            attempt.AmountCents,
+            attempt.Reference,
+            names.FirstOrDefault() ?? "Tourist",
+            names.Length > 1 ? names[1] : "Tourist",
+            user.Email!,
+            user.PhoneNumber ?? "+201000000000", // test placeholder
+            $"{callbackUrl}/Paymob/Webhook",
+            $"{siteUrl}/Tourist/Bookings"), ct);
     }
 }
