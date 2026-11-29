@@ -10,7 +10,7 @@
     <p class="co-subtitle">Booking #@Model.Reference with @Model.GuideName</p>
 
     <div class="co-test" role="note">
-        <strong>Test mode.</strong> Payment runs on Paymob in test mode. Use test cards only.
+        <strong>Test mode.</strong> No real money is charged. Use test cards only.
     </div>
 
     <div class="co-grid">
@@ -32,14 +32,15 @@
             <h2>Total to pay</h2>
             <p class="co-total">@Model.TotalText</p>
             <p class="co-deadline">Pay before @Model.PayBeforeText or the booking is cancelled.</p>
+            <form asp-area="Tourist" asp-controller="Payments" asp-action="PayWithStripe" method="post">
+                <input type="hidden" name="bookingId" value="@Model.Id" />
+                <button type="submit" class="co-btn co-btn-primary mb-2">Pay with Stripe</button>
+            </form>
             <form asp-area="Tourist" asp-controller="Payments" asp-action="PayWithPaymob" method="post">
                 <input type="hidden" name="bookingId" value="@Model.Id" />
-                <button type="submit" class="co-btn co-btn-primary mb-2">Pay with Paymob</button>
+                <button type="submit" class="co-btn co-btn-light mb-2">Pay with Paymob</button>
             </form>
             <a asp-area="Tourist" asp-controller="Bookings" asp-action="Index" class="co-btn co-btn-light">Back to My Bookings</a>
         </aside>
     </div>
 </section>
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}

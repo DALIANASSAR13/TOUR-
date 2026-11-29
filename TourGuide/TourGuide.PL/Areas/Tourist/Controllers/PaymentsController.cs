@@ -13,12 +13,15 @@ namespace TourGuide.PL.Areas.Tourist.Controllers;
 public class PaymentsController : Controller
 {
     private readonly IPaymentService _payments;
+    private readonly IStripePaymentService _stripe;
     private readonly ICurrentUserService _currentUser;
     private readonly IMapper _mapper;
 
-    public PaymentsController(IPaymentService payments, ICurrentUserService currentUser, IMapper mapper)
+    public PaymentsController(IPaymentService payments, IStripePaymentService stripe,
+        ICurrentUserService currentUser, IMapper mapper)
     {
         _payments = payments;
+        _stripe = stripe;
         _currentUser = currentUser;
         _mapper = mapper;
     }
@@ -54,5 +57,38 @@ public class PaymentsController : Controller
         }
 
         return Redirect(result.Value!);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> PayWithStripe(int bookingId, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId)
+            return Challenge();
+
+        var siteUrl = $"{Request.Scheme}://{Request.Host}";
+        var result = await _stripe.StartAsync(userId, bookingId, siteUrl, ct);
+        if (!result.Succeeded)
+        {
+            TempData["BookingError"] = result.Message;
+            return RedirectToAction("Index", "Bookings");
+        }
+
+        return Redirect(result.Value!);
+    }
+
+    // Stripe sends the browser back here. The service checks the session with Stripe.
+    [HttpGet]
+    public async Task<IActionResult> StripeSuccess(string sessionId, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId)
+            return Challenge();
+
+        var result = await _stripe.ConfirmAsync(userId, sessionId, ct);
+        if (result.Succeeded)
+            TempData["BookingMessage"] = "Payment successful. Your booking is confirmed.";
+        else
+            TempData["BookingError"] = result.Message;
+
+        return RedirectToAction("Index", "Bookings");
     }
 }

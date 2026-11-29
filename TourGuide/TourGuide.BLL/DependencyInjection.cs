@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.Configure<FileStorageOptions>(config.GetSection(FileStorageOptions.SectionName));
         services.Configure<BookingJobOptions>(config.GetSection(BookingJobOptions.SectionName));
         services.Configure<PaymobOptions>(config.GetSection(PaymobOptions.SectionName));
+        services.Configure<StripeOptions>(config.GetSection(StripeOptions.SectionName));
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IPriceCalculator, PriceCalculator>();
@@ -41,6 +42,8 @@ public static class DependencyInjection
         services.AddScoped<IPaymentGateway, SimulatedPaymentGateway>();
         services.AddScoped<IPaymobGateway, PaymobGateway>();
         services.AddScoped<IPaymobWebhookService, PaymobWebhookService>();
+        services.AddScoped<IStripeGateway, StripeGateway>();
+        services.AddScoped<IStripePaymentService, StripePaymentService>();
         services.AddScoped<IReviewService, ReviewService>();
 
         return services;
