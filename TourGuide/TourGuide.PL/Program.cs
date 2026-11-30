@@ -1,6 +1,7 @@
 using AutoMapper;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TourGuide.BLL;
 using TourGuide.BLL.Domain;
@@ -14,6 +15,9 @@ using TourGuide.DAL.Entities;
 using TourGuide.PL.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+
+
 
 // Layers: DAL (DbContext, repositories, Unit of Work) and BLL (services, validators, options).
 builder.Services.AddDataAccess(builder.Configuration);
@@ -58,6 +62,9 @@ builder.Services.AddControllersWithViews(options =>
 
 var app = builder.Build();
 
+
+
+
 if (app.Environment.IsDevelopment())
 {
     // A missing or wrong mapping fails here, at startup.
@@ -72,26 +79,53 @@ else
 // Admin account (roles, languages and specializations are seeded by the migration).
 try
 {
-    await AdminSeeder.SeedAsync(app.Services, app.Configuration, app.Logger);
+    using var scope = app.Services.CreateScope();
 
-    // Demo data for every table, Development only and only when Seed:DemoData is true.
-    if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Seed:DemoData"))
+    var services = scope.ServiceProvider;
+
+    var context = services.GetRequiredService<AppDbContext>();
+
+    // Apply pending database migrations
+    await context.Database.MigrateAsync();
+
+    // Seed admin account
+    await AdminSeeder.SeedAsync(
+        services,
+        app.Configuration,
+        app.Logger
+    );
+
+    // Seed demo data only when explicitly enabled
+    if (app.Configuration.GetValue<bool>("Seed:DemoData"))
     {
-        var storage = app.Configuration.GetSection(FileStorageOptions.SectionName).Get<FileStorageOptions>() ?? new FileStorageOptions();
-        await DemoDataSeeder.SeedAsync(app.Services, new DemoSeedSettings(
-            Password: app.Configuration["Seed:DemoPassword"]
-                      ?? throw new InvalidOperationException("Set Seed:DemoPassword to seed demo data."),
-            UploadsRootPath: Path.Combine(app.Environment.ContentRootPath, storage.RootPath),
-            HoursPerDay: BookingRules.HoursPerDay,
-            PendingExpiryHours: BookingRules.PendingExpiryHours,
-            PaymentWindowHours: BookingRules.PaymentWindowHours), app.Logger);
+        var storage = app.Configuration
+            .GetSection(FileStorageOptions.SectionName)
+            .Get<FileStorageOptions>() ?? new FileStorageOptions();
+
+        await DemoDataSeeder.SeedAsync(
+            services,
+            new DemoSeedSettings(
+                Password: app.Configuration["Seed:DemoPassword"]
+                    ?? throw new InvalidOperationException(
+                        "Set Seed:DemoPassword in configuration."
+                    ),
+                UploadsRootPath: Path.Combine(
+                    app.Environment.ContentRootPath,
+                    storage.RootPath
+                ),
+                HoursPerDay: BookingRules.HoursPerDay,
+                PendingExpiryHours: BookingRules.PendingExpiryHours,
+                PaymentWindowHours: BookingRules.PaymentWindowHours
+            ),
+            app.Logger
+        );
     }
 }
 catch (Exception ex)
 {
-    app.Logger.LogError(ex, "Seeding failed. Did you run 'dotnet ef database update'?");
+    app.Logger.LogError(ex, "Database migration or seeding failed.");
+    throw;
 }
-
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
