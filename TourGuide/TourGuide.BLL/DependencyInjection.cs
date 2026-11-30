@@ -10,7 +10,6 @@ using TourGuide.BLL.Services.Interfaces;
 using TourGuide.BLL.Services.Account;
 using TourGuide.BLL.Validators;
 
-
 namespace TourGuide.BLL;
 
 public static class DependencyInjection
@@ -19,7 +18,6 @@ public static class DependencyInjection
     {
         services.Configure<FileStorageOptions>(config.GetSection(FileStorageOptions.SectionName));
         services.Configure<BookingJobOptions>(config.GetSection(BookingJobOptions.SectionName));
-        services.Configure<PaymobOptions>(config.GetSection(PaymobOptions.SectionName));
         services.Configure<StripeOptions>(config.GetSection(StripeOptions.SectionName));
 
         services.AddSingleton(TimeProvider.System);
@@ -37,11 +35,8 @@ public static class DependencyInjection
         services.AddScoped<IGuideProfileService, GuideProfileService>();
         services.AddScoped<IGuideVerificationService, GuideVerificationService>();
         services.AddScoped<ISearchService, SearchService>();
-        services.AddScoped<IGuideProfileService, GuideProfileService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IPaymentGateway, SimulatedPaymentGateway>();
-        services.AddScoped<IPaymobGateway, PaymobGateway>();
-        services.AddScoped<IPaymobWebhookService, PaymobWebhookService>();
         services.AddScoped<IStripeGateway, StripeGateway>();
         services.AddScoped<IStripePaymentService, StripePaymentService>();
         services.AddScoped<IReviewService, ReviewService>();

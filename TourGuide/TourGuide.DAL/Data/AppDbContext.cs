@@ -16,8 +16,6 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<GuideSpecialization> GuideSpecializations => Set<GuideSpecialization>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Payment> Payments => Set<Payment>();
-
-    public DbSet<PaymentAttempt> PaymentAttempts => Set<PaymentAttempt>();
     public DbSet<Review> Reviews => Set<Review>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -17,7 +17,6 @@ public class UnitOfWork : IUnitOfWork
         IGuideDocumentRepository guideDocuments,
         IBookingRepository bookings,
         IPaymentRepository payments,
-        IRepository<PaymentAttempt> paymentAttempts,
         IReviewRepository reviews,
         IRepository<Language> languages,
         IRepository<Specialization> specializations)
@@ -27,7 +26,6 @@ public class UnitOfWork : IUnitOfWork
         GuideDocuments = guideDocuments;
         Bookings = bookings;
         Payments = payments;
-        PaymentAttempts = paymentAttempts;
         Reviews = reviews;
         Languages = languages;
         Specializations = specializations;
@@ -37,7 +35,6 @@ public class UnitOfWork : IUnitOfWork
     public IGuideDocumentRepository GuideDocuments { get; }
     public IBookingRepository Bookings { get; }
     public IPaymentRepository Payments { get; }
-    public IRepository<PaymentAttempt> PaymentAttempts { get; }
     public IReviewRepository Reviews { get; }
     public IRepository<Language> Languages { get; }
     public IRepository<Specialization> Specializations { get; }

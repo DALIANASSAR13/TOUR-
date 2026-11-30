@@ -11,8 +11,6 @@ public interface IUnitOfWork
     IGuideDocumentRepository GuideDocuments { get; }
     IBookingRepository Bookings { get; }
     IPaymentRepository Payments { get; }
-
-    IRepository<PaymentAttempt> PaymentAttempts { get; }
     IReviewRepository Reviews { get; }
     IRepository<Language> Languages { get; }
     IRepository<Specialization> Specializations { get; }

@@ -43,23 +43,6 @@ public class PaymentsController : Controller
     }
 
     [HttpPost]
-    public async Task<IActionResult> PayWithPaymob(int bookingId, CancellationToken ct)
-    {
-        if (_currentUser.UserId is not { } userId)
-            return Challenge();
-
-        var siteUrl = $"{Request.Scheme}://{Request.Host}";
-        var result = await _payments.StartPaymobCheckoutAsync(userId, bookingId, siteUrl, ct);
-        if (!result.Succeeded)
-        {
-            TempData["BookingError"] = result.Message;
-            return RedirectToAction("Index", "Bookings");
-        }
-
-        return Redirect(result.Value!);
-    }
-
-    [HttpPost]
     public async Task<IActionResult> PayWithStripe(int bookingId, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } userId)
