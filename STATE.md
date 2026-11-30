@@ -17,6 +17,8 @@ The project's current state. Read it at the start of every work cycle and update
 - [x] **Demo seed (all tables):** `DAL/Data/Seed/DemoDataSeeder.cs`, called from `Program.cs` in Development when `Seed:DemoData` is true. 14 users (admin, 3 tourists, 10 guides), 10 guide profiles (7 approved + complete, 1 approved incomplete, 1 pending, 1 rejected), 30 documents (placeholder PDFs in `App_Data/uploads`), language/specialization links, 15 bookings in all 6 statuses, 9 payments, 4 reviews. Logins: `<first>.<last>@tourguide.local` / `Seed:DemoPassword`. Emma Schmidt's bookings match UI screen 6.
 - [x] **Cycle 2.8.a — List my bookings (FR-15):** `IBookingRepository.GetForTouristAsync`, `BookingDto` + `BookingMappingProfile`, `IBookingService`/`BookingService.GetForTouristAsync` (sets `CanPay`, `CanWithdraw`, `CanReview`, `AutoCancelAtUtc`), `Areas/Tourist/BookingsController.Index`, `MyBookingsViewModel`, `BookingItemViewModel`, `TouristViewModelProfile`, `TimeZoneHelper`, view + `css/Tourist/Bookings.css` from UI screen 6. Reviewed; fixes applied (see `tasks/FR-15-2.8.a.md`). Pay / Withdraw / Review buttons shown by status, disabled until 2.9 / 2.8.b / 3.2.
 - [x] **Clean-up:** old tour-package UI deleted (`GuidesController`, `Views/Guides`, old ViewModels, `css/Guides`); home page without tours.
+- [x] Cycle 2.9.b — Add payment (FR-14): payment validator, simulated gateway, PayAsync. Checked manually.
+- [x] Stripe test-mode checkout in USD (branch Stripe-Integration, waiting for team approval). Checked manually.
 
 ## In progress
 
@@ -56,6 +58,8 @@ Newest first. Add the team's decisions here; the full documents hold the details
 
 ## Known issues
 
+- Stripe is outside the SRS (BR-12); team approval needed before merging.
+- No Stripe webhook: if the tourist does not return after paying, the booking stays Accepted.
 - **Demo password in Git:** `Seed:DemoPassword` is in `appsettings.json` for local use; never enable `Seed:DemoData` outside Development. To reseed: `dotnet ef database drop --force` then `database update`.
 - **TEMPORARY dev login (2026-11-07):** `Controllers/DevLoginController.cs`, `Views/DevLogin/Index.cshtml`, `ViewModels/DevLoginUserViewModel.cs`, the red "Dev login" link in `_Layout.cshtml`, and `LoginPath = /DevLogin` in Development (`Program.cs`). Lets testers sign in as a demo user; 404 outside Development. **Remove all of it in Cycle 1.1.a.**
 - **Package Manager Console:** `dotnet ef database drop` hangs on the y/N prompt; add `--force`.
@@ -75,6 +79,8 @@ Newest first. One row per work cycle.
 
 | Date | What changed | Build |
 | --- | --- | --- |
+| 2026-11-30 | Replaced Paymob with Stripe test checkout; migration RemovePaymentAttempt | Build passed; payment checked manually |
+| 2026-11-28 | Cycle 2.9.b + Paymob test-mode integration | Build passed; payment checked manually |
 | 2026-11-26 | Fixed GitHub Actions to restore/build the nested solution; removed unavailable FluentValidation.TestHelper package reference | Restore/build passed; all 11 tests passed |
 | 2026-11-07 | Built + reviewed Cycle 2.8.a; temporary Dev login; old tour UI deleted (5 files deleted by mistake restored from git) | Build passes on the team's machine; page opens after restoring `[Area]` |
 | 2026-11-07 | Planned Cycle 2.8.a (`tasks/FR-15-2.8.a.md`); added `DemoDataSeeder` for all tables + `Seed:DemoData`/`DemoPassword` settings | Build passed on the team's machine; DB dropped, updated and seeded |

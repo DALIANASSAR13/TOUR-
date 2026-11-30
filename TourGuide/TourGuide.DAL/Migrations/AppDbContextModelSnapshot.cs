@@ -399,7 +399,7 @@ namespace TourGuide.DAL.Migrations
 
                     b.HasIndex("LanguageId");
 
-                    b.ToTable("GuideLanguages", (string)null);
+                    b.ToTable("GuideLanguages");
                 });
 
             modelBuilder.Entity("TourGuide.DAL.Entities.GuideProfile", b =>
@@ -496,7 +496,7 @@ namespace TourGuide.DAL.Migrations
 
                     b.HasIndex("SpecializationId");
 
-                    b.ToTable("GuideSpecializations", (string)null);
+                    b.ToTable("GuideSpecializations");
                 });
 
             modelBuilder.Entity("TourGuide.DAL.Entities.Language", b =>
@@ -517,7 +517,7 @@ namespace TourGuide.DAL.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Languages", (string)null);
+                    b.ToTable("Languages");
 
                     b.HasData(
                         new
@@ -665,7 +665,7 @@ namespace TourGuide.DAL.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Specializations", (string)null);
+                    b.ToTable("Specializations");
 
                     b.HasData(
                         new

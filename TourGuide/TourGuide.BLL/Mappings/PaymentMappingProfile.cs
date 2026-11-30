@@ -4,7 +4,6 @@ using TourGuide.DAL.Entities;
 
 namespace TourGuide.BLL.Mappings;
 
-// Booking entity -> payment DTOs. Copies and renames only.
 public class PaymentMappingProfile : Profile
 {
     public PaymentMappingProfile()
@@ -14,5 +13,7 @@ public class PaymentMappingProfile : Profile
             .ForMember(d => d.GuideCity, o => o.MapFrom(s => s.GuideProfile.City))
             .ForMember(d => d.GuideCountryCode, o => o.MapFrom(s => s.GuideProfile.CountryCode))
             .ForMember(d => d.GuideTimeZoneId, o => o.MapFrom(s => s.GuideProfile.TimeZoneId));
+
+        CreateMap<Payment, PaymentReceiptDto>();
     }
 }

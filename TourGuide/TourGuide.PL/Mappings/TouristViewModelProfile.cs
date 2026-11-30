@@ -17,11 +17,14 @@ public class TouristViewModelProfile : Profile
         CreateMap<CreateBookingViewModel, CreateBookingRequest>();
         CreateMap<PriceQuoteDto, PriceQuoteViewModel>();
 
-        // FR-14 checkout: every CheckoutDto field has the same name on the ViewModel (checked by source members);
-        // the other card fields (review, allowed actions) are not used on this page.
+        // FR-14 checkout and payment
         CreateMap<CheckoutDto, CheckoutViewModel>(MemberList.Source);
+        CreateMap<PayViewModel, CardDetails>();
+        CreateMap<PayViewModel, PaymentRequest>()
+            .ForMember(d => d.Card, o => o.MapFrom(s => s));
+        CreateMap<PaymentReceiptDto, PaymentReceiptViewModel>();
 
-        // FR-19 review form: BookingId, Rating, Comment (the form's get-only Reference is display only).
+        // FR-19 review form
         CreateMap<CreateReviewViewModel, CreateReviewRequest>();
     }
 }

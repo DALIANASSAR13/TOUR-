@@ -1,10 +1,14 @@
 using AutoMapper;
+using FluentValidation;
 using TourGuide.BLL.Common;
 using TourGuide.BLL.Domain;
 using TourGuide.BLL.Domain.Interfaces;
 using TourGuide.BLL.DTOs.Payment;
+using TourGuide.BLL.Infrastructure;
 using TourGuide.BLL.Services.Interfaces;
+using TourGuide.DAL.Entities;
 using TourGuide.DAL.Enums;
+using TourGuide.DAL.Exceptions;
 using TourGuide.DAL.UnitOfWork;
 
 namespace TourGuide.BLL.Services;
@@ -15,17 +19,21 @@ public class PaymentService : IPaymentService
     private readonly IMapper _mapper;
     private readonly IBookingStateMachine _stateMachine;
     private readonly TimeProvider _time;
+    private readonly IPaymentGateway _gateway;
+    private readonly IValidator<PaymentRequest> _validator;
 
-    public PaymentService(IUnitOfWork uow, IMapper mapper, IBookingStateMachine stateMachine, TimeProvider time)
+    public PaymentService(IUnitOfWork uow, IMapper mapper, IBookingStateMachine stateMachine, TimeProvider time,
+        IPaymentGateway gateway, IValidator<PaymentRequest> validator)
     {
         _uow = uow;
         _mapper = mapper;
         _stateMachine = stateMachine;
         _time = time;
+        _gateway = gateway;
+        _validator = validator;
     }
 
-    // FR-14 checkout. NFR-01 owner only, BR-07 payable status only (a withdrawn booking is refused),
-    // BR-08 before the deadline, one payment per booking. Read-only: no status change, no save (NFR-05).
+    // FR-14 checkout: owner only, payable status, before the deadline, not paid yet. Saves nothing.
     public async Task<Result<CheckoutDto>> GetCheckoutAsync(string touristId, int bookingId, CancellationToken ct = default)
     {
         var booking = await _uow.Bookings.GetWithGuideAsync(bookingId, ct);
@@ -49,5 +57,51 @@ public class PaymentService : IPaymentService
             return Result<CheckoutDto>.Fail(ErrorCodes.InvalidStatusChange, "This booking is already paid.");
 
         return Result<CheckoutDto>.Ok(_mapper.Map<CheckoutDto>(booking));
+    }
+
+    // Simulated payment (FR-14).
+    public async Task<Result<PaymentReceiptDto>> PayAsync(string touristId, PaymentRequest request, CancellationToken ct = default)
+    {
+        var validation = await _validator.ValidateAsync(request, ct);
+        if (!validation.IsValid)
+            return Result<PaymentReceiptDto>.Invalid(validation.Errors
+                .Select(e => new ValidationError(e.PropertyName.Replace("Card.", ""), e.ErrorMessage))
+                .ToList());
+
+        var check = await GetCheckoutAsync(touristId, request.BookingId, ct);
+        if (!check.Succeeded)
+            return Result<PaymentReceiptDto>.Fail(check.ErrorCode!, check.Message!);
+
+        var booking = await _uow.Bookings.GetByIdAsync(request.BookingId, ct);
+        var now = _time.GetUtcNow().UtcDateTime;
+
+        var change = _stateMachine.Apply(booking!, BookingStatus.Confirmed, Actor.Tourist, now);
+        if (!change.Succeeded)
+            return Result<PaymentReceiptDto>.Fail(change.ErrorCode!, change.Message!);
+
+        var charge = await _gateway.ChargeAsync(booking!.TotalPrice, request.Card, ct);
+        if (!charge.Succeeded)
+            return Result<PaymentReceiptDto>.Fail(ErrorCodes.Validation, charge.Error ?? "Payment failed.");
+
+        var payment = new Payment
+        {
+            BookingId = booking.Id,
+            Amount = booking.TotalPrice,
+            TransactionReference = charge.TransactionReference,
+            PaidAtUtc = now
+        };
+        await _uow.Payments.AddAsync(payment, ct);
+
+        try
+        {
+            await _uow.SaveChangesAsync(ct);
+        }
+        catch (ConcurrencyException)
+        {
+            return Result<PaymentReceiptDto>.Fail(ErrorCodes.Concurrency,
+                "This booking was changed by someone else. Refresh the page and try again.");
+        }
+
+        return Result<PaymentReceiptDto>.Ok(_mapper.Map<PaymentReceiptDto>(payment));
     }
 }
