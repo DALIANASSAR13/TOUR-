@@ -46,6 +46,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+builder.Services.AddHostedService<ExpiredBookingHostedService>();
 
 // Every POST must carry the anti-forgery token.
 builder.Services.AddScoped<TourGuide.PL.Filters.GuideApprovalFilter>();

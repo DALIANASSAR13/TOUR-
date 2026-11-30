@@ -16,6 +16,7 @@ public class BookingStateMachine : IBookingStateMachine
     {
         new(BookingStatus.Pending,   BookingStatus.Accepted,  Actor.Guide,   null),
         new(BookingStatus.Pending,   BookingStatus.Rejected,  Actor.Guide,   null),
+        new(BookingStatus.Pending,   BookingStatus.Rejected,  Actor.System,  null),
         new(BookingStatus.Pending,   BookingStatus.Cancelled, Actor.Tourist, CancellationReason.WithdrawnByTourist),
         new(BookingStatus.Pending,   BookingStatus.Cancelled, Actor.System,  CancellationReason.NoGuideResponse),
         new(BookingStatus.Accepted,  BookingStatus.Confirmed, Actor.Tourist, null),
