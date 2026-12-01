@@ -25,9 +25,12 @@
                         <polyline points="12 5 19 12 12 19"></polyline>
                     </svg>
                 </a>
-                <a asp-controller="Account" asp-action="Login" class="btn-secondary-tour">
-                    Sign In
-                </a>
+                @if (User.Identity?.IsAuthenticated != true)
+                {
+                    <a asp-controller="Account" asp-action="Login" class="btn-secondary-tour">
+                        Sign In
+                    </a>
+                }
             </div>
         </div>
     </div>
