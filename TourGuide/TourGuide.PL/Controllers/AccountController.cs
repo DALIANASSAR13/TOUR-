@@ -14,17 +14,18 @@ namespace TourGuide.PL.Controllers;
 public class AccountController : Controller
 {
     private readonly SignInManager<ApplicationUser> _signInManager;
-
+    private readonly UserManager<ApplicationUser> _userManager;
     private readonly IAccountService _accountService;
-
     private readonly ICountryProvider _countryProvider;
 
     public AccountController(
     SignInManager<ApplicationUser> signInManager,
+    UserManager<ApplicationUser> userManager,
     IAccountService accountService,
     ICountryProvider countryProvider)
     {
         _signInManager = signInManager;
+        _userManager = userManager;
         _accountService = accountService;
         _countryProvider = countryProvider;
     }
@@ -130,8 +131,13 @@ public class AccountController : Controller
             return View(model);
         }
 
-        TempData["AccountMessage"] = "Your account is ready. Log in to continue.";
-        return RedirectToAction(nameof(Login));
+        var tourist = await _userManager.FindByIdAsync(result.Value!);
+        if (tourist is not null)
+        {
+            await _signInManager.SignInAsync(tourist, isPersistent: true);
+        }
+
+        return RedirectToAction("Index", "Home");
     }
 
     [AllowAnonymous]
@@ -167,7 +173,12 @@ public class AccountController : Controller
             return View(model);
         }
 
-        TempData["AccountMessage"] = "Your guide account is created and waiting for review. Log in to follow its status.";
-        return RedirectToAction(nameof(Login));
+        var guide = await _userManager.FindByIdAsync(result.Value!);
+        if (guide is not null)
+        {
+            await _signInManager.SignInAsync(guide, isPersistent: true);
+        }
+
+        return RedirectToAction("Index", "Home");
     }
 }
