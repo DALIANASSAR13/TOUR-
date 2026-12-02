@@ -1,13 +1,15 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TourGuide.BLL.DTOs.Search;
 using TourGuide.BLL.Services.Interfaces;
+using TourGuide.DAL.Constants;
 using TourGuide.PL.Extensions;
 using TourGuide.PL.ViewModels;
 
 namespace TourGuide.PL.Controllers;
 
-// FR-10: public guide search (class diagram §5.4 <<Public>>). Booking still needs a Tourist login.
+[Authorize(Roles = Roles.Tourist)]
 public class SearchController : Controller
 {
     private readonly ISearchService _search;
@@ -26,9 +28,14 @@ public class SearchController : Controller
         _mapper.Map(await _search.GetFilterOptionsAsync(ct), model);
 
         if (!ModelState.IsValid)
+        {
             return View(model);
+        }
 
-        var result = await _search.SearchAsync(_mapper.Map<GuideSearchFilter>(model), ct);
+        var result = await _search.SearchAsync(
+            _mapper.Map<GuideSearchFilter>(model),
+            ct);
+
         if (!result.Succeeded)
         {
             ModelState.AddResultErrors(result);

@@ -104,12 +104,6 @@
                                     Home
                                 </a>
                             </li>
-                            <li class="nav-item">
-                                <a class="tg-nav-pill @(string.IsNullOrEmpty(currentArea) && (currentController == "Search" || currentController == "Guides") ? "active" : "")"
-                                   asp-area="" asp-controller="Search" asp-action="Index">
-                                    Find Guides
-                                </a>
-                            </li>
                             @if (isTourist)
                             {
                                 <li class="nav-item">
