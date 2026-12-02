@@ -1,8 +1,8 @@
 namespace TourGuide.BLL.DTOs.Search;
 
-// FR-10 request: every filter is optional. Checked by GuideSearchFilterValidator.
 public class GuideSearchFilter
 {
+    public string? Name { get; set; }
     public string? CountryCode { get; set; }
     public int? LanguageId { get; set; }
     public int? SpecializationId { get; set; }

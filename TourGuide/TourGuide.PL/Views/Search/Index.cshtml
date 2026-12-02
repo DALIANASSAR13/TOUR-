@@ -58,6 +58,12 @@
                     <span asp-validation-for="MaxPrice" class="sg-error"></span>
                 </fieldset>
 
+                <div class="sg-field">
+                    <label asp-for="Name"></label>
+                    <input asp-for="Name" type="search" placeholder="Search by guide name" />
+                    <span asp-validation-for="Name" class="sg-error"></span>
+                </div>
+
                 <button type="submit" class="sg-btn sg-btn-primary sg-block">Search</button>
                 @if (Model.HasFilters)
                 {
