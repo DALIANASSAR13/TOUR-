@@ -4,6 +4,108 @@
 }
 
 <link rel="stylesheet" href="~/css/Search/Index.css" asp-append-version="true" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+<style>
+    .sg-results-bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+        .sg-results-bar .sg-count {
+            margin: 0;
+        }
+
+    .sg-view-toggle {
+        display: inline-flex;
+        background: var(--tg-surface, #f1f5f9);
+        border: 1px solid var(--tg-border, #e2e8f0);
+        border-radius: 10px;
+        padding: 4px;
+        gap: 4px;
+    }
+
+    .sg-toggle-btn {
+        border: none;
+        background: transparent;
+        color: var(--tg-text-muted, #475569);
+        padding: 6px 14px;
+        border-radius: 7px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+        .sg-toggle-btn.active {
+            background: var(--tg-primary, #0f766e);
+            color: #ffffff;
+        }
+
+    .sg-distance-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: rgba(14, 165, 233, 0.14);
+        color: #0284c7;
+        margin-bottom: 8px;
+    }
+
+    [data-theme="dark"] .sg-distance-badge {
+        background: rgba(56, 189, 248, 0.16);
+        color: #38bdf8;
+    }
+
+    #guidesMapWrapper {
+        display: none;
+        border-radius: 16px;
+        overflow: hidden;
+        border: 1px solid var(--tg-border, #e2e8f0);
+        margin-bottom: 20px;
+    }
+
+    #guidesMap {
+        height: 520px;
+        width: 100%;
+        z-index: 1;
+    }
+
+    [data-theme="dark"] #guidesMap .leaflet-tile-pane {
+        filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+    }
+
+    .tg-map-popup h4 {
+        margin: 0 0 4px;
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .tg-map-popup p {
+        margin: 0 0 8px;
+        font-size: 0.82rem;
+        color: #475569;
+    }
+
+    .tg-map-popup a {
+        display: inline-block;
+        padding: 5px 12px;
+        background: #0f766e;
+        color: #ffffff !important;
+        text-decoration: none;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+</style>
 
 <section class="sg-page">
     <div class="sg-head">
@@ -16,6 +118,10 @@
         <aside class="sg-filters" aria-label="Filters">
             <form method="get" asp-controller="Search" asp-action="Index" novalidate>
                 <div asp-validation-summary="ModelOnly" class="sg-summary"></div>
+                <button type="button" id="nearMeBtn" class="sg-btn sg-btn-light sg-block" style="margin-bottom: 14px; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                    <span>📍</span> <span id="nearMeText">Find guides near me</span>
+                </button>
+                <p id="nearMeStatus" class="sg-small sg-muted" style="margin: -8px 0 12px; display: none;"></p>
 
                 <div class="sg-field">
                     <label asp-for="CountryCode"></label>
@@ -61,7 +167,7 @@
                 <button type="submit" class="sg-btn sg-btn-primary sg-block">Search</button>
                 @if (Model.HasFilters)
                 {
-                    <a asp-controller="Search" asp-action="Index" class="sg-btn sg-btn-light sg-block">Clear filters</a>
+                    <a asp-controller="Search" asp-action="Index" id="clearFiltersBtn" class="sg-btn sg-btn-light sg-block">Clear filters</a>
                 }
             </form>
         </aside>
@@ -70,9 +176,19 @@
         <div class="sg-results">
             @if (ViewData.ModelState.IsValid)
             {
-                <p class="sg-count">
-                    @(Model.TotalCount == 1 ? "1 guide found" : $"{Model.TotalCount} guides found")
-                </p>
+                <div class="sg-results-bar">
+                    <p class="sg-count" id="resultsCountText">
+                        @(Model.TotalCount == 1 ? "1 guide found" : $"{Model.TotalCount} guides found")
+                    </p>
+
+                    @if (Model.Guides.Any())
+                    {
+                        <div class="sg-view-toggle" role="group" aria-label="View mode">
+                            <button type="button" id="listViewBtn" class="sg-toggle-btn active">📋 List View</button>
+                            <button type="button" id="mapViewBtn" class="sg-toggle-btn">🗺️ Map View</button>
+                        </div>
+                    }
+                </div>
             }
 
             @if (!ViewData.ModelState.IsValid)
@@ -91,12 +207,23 @@
             }
             else
             {
-                <div class="sg-grid">
+                <div id="guidesMapWrapper">
+                    <div id="guidesMap"></div>
+                </div>
+
+                <div class="sg-grid" id="guidesGrid">
                     @foreach (var g in Model.Guides)
                     {
-                        <article class="sg-card">
+                        var profileUrl = Url.Action("Details", "Guides", new { area = "", id = g.Id });
+                        <article class="sg-card"
+                                 data-guide-name="@g.FullName"
+                                 data-guide-location="@g.Location"
+                                 data-guide-price="@g.PriceText"
+                                 data-guide-rating="@(g.HasReviews ? g.RatingText : "New")"
+                                 data-guide-url="@profileUrl">
                             <div class="sg-photo" aria-hidden="true"><span>@g.Initials</span></div>
                             <div class="sg-body">
+                                <span class="sg-distance-badge" style="display: none;"></span>
                                 <h2 class="sg-name">@g.FullName</h2>
                                 <p class="sg-location">@g.Location</p>
 
@@ -133,7 +260,7 @@
 
                                 <div class="sg-foot">
                                     <span class="sg-price"><strong>@g.PriceText</strong> / hour</span>
-                                    <a asp-area="" asp-controller="Guides" asp-action="Details" asp-route-id="@g.Id" class="sg-btn sg-btn-primary">View profile</a>
+                                    <a href="@profileUrl" class="sg-btn sg-btn-primary">View profile</a>
                                 </div>
                             </div>
                         </article>
@@ -171,4 +298,262 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script>
+        (function () {
+            const btn = document.getElementById('nearMeBtn');
+            const text = document.getElementById('nearMeText');
+            const status = document.getElementById('nearMeStatus');
+            const countrySelect = document.getElementById('CountryCode');
+            const clearBtn = document.getElementById('clearFiltersBtn');
+            const grid = document.getElementById('guidesGrid');
+            const mapWrapper = document.getElementById('guidesMapWrapper');
+            const listViewBtn = document.getElementById('listViewBtn');
+            const mapViewBtn = document.getElementById('mapViewBtn');
+            const countText = document.getElementById('resultsCountText');
+
+            // Known city & country coordinates lookup
+            const cityCoords = {
+                'cairo': [30.0444, 31.2357],
+                'giza': [30.0131, 31.2089],
+                '6th of october': [29.9723, 30.9429],
+                'alexandria': [31.2001, 29.9187],
+                'luxor': [25.6872, 32.6396],
+                'aswan': [24.0889, 32.8998],
+                'sharm el sheikh': [27.9158, 34.3300],
+                'hurghada': [27.2579, 33.8116],
+                'paris': [48.8566, 2.3522],
+                'lyon': [45.7640, 4.8357],
+                'rome': [41.9028, 12.4964],
+                'milan': [45.4642, 9.1900],
+                'florence': [43.7696, 11.2558],
+                'venice': [45.4408, 12.3155],
+                'madrid': [40.4168, -3.7038],
+                'barcelona': [41.3874, 2.1686],
+                'berlin': [52.5200, 13.4050],
+                'munich': [48.1351, 11.5820],
+                'london': [51.5072, -0.1276],
+                'tokyo': [35.6762, 139.6503],
+                'kyoto': [35.0116, 135.7681],
+                'istanbul': [41.0082, 28.9784],
+                'dubai': [25.2048, 55.2708],
+                'new york': [40.7128, -74.0060],
+                'egypt': [30.0444, 31.2357],
+                'france': [48.8566, 2.3522],
+                'italy': [41.9028, 12.4964],
+                'spain': [40.4168, -3.7038],
+                'germany': [52.5200, 13.4050],
+                'japan': [35.6762, 139.6503]
+            };
+
+            function getCoordsForLocation(locationStr, index) {
+                if (!locationStr) return null;
+                const parts = locationStr.toLowerCase().split(',').map(s => s.trim());
+                let base = null;
+                for (const p of parts) {
+                    if (cityCoords[p]) {
+                        base = cityCoords[p];
+                        break;
+                    }
+                }
+                if (!base) return null;
+                // Slight offset so multiple guides in the same city don't overlap on the map
+                const angle = (index * 137.5) * (Math.PI / 180);
+                const offset = 0.012 * ((index % 4) + 1);
+                return [base[0] + Math.cos(angle) * offset, base[1] + Math.sin(angle) * offset];
+            }
+
+            // Haversine distance in km
+            function calcDistanceKm(lat1, lon1, lat2, lon2) {
+                const R = 6371;
+                const dLat = (lat2 - lat1) * Math.PI / 180;
+                const dLon = (lon2 - lon1) * Math.PI / 180;
+                const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                          Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                          Math.sin(dLon / 2) * Math.sin(dLon / 2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                return Math.round(R * c);
+            }
+
+            // Apply distances & sort cards by nearest if user coordinates exist
+            function applyDistancesAndSort(userLat, userLon) {
+                if (!grid) return;
+                const cards = Array.from(grid.querySelectorAll('.sg-card'));
+                cards.forEach((card, idx) => {
+                    const loc = card.getAttribute('data-guide-location');
+                    const coords = getCoordsForLocation(loc, idx);
+                    const badge = card.querySelector('.sg-distance-badge');
+                    if (coords && badge) {
+                        const km = calcDistanceKm(userLat, userLon, coords[0], coords[1]);
+                        card.dataset.distanceKm = km;
+                        badge.textContent = km <= 1 ? '📍 Less than 1 km away' : `📍 ${km} km away`;
+                        badge.style.display = 'inline-flex';
+                    } else {
+                        card.dataset.distanceKm = '999999';
+                    }
+                });
+
+                cards.sort((a, b) => Number(a.dataset.distanceKm) - Number(b.dataset.distanceKm));
+                cards.forEach(card => grid.appendChild(card));
+
+                if (countText && !countText.textContent.includes('sorted by nearest')) {
+                    countText.textContent += ' · sorted by nearest';
+                }
+            }
+
+            // Restore saved user location from sessionStorage after country auto-submit
+            const savedLat = sessionStorage.getItem('tg_user_lat');
+            const savedLon = sessionStorage.getItem('tg_user_lon');
+            const savedCountry = sessionStorage.getItem('tg_user_country');
+            if (savedLat && savedLon) {
+                applyDistancesAndSort(parseFloat(savedLat), parseFloat(savedLon));
+                if (text && savedCountry) {
+                    text.textContent = `Near you (${savedCountry})`;
+                }
+            }
+
+            if (clearBtn) {
+                clearBtn.addEventListener('click', function () {
+                    sessionStorage.removeItem('tg_user_lat');
+                    sessionStorage.removeItem('tg_user_lon');
+                    sessionStorage.removeItem('tg_user_country');
+                });
+            }
+
+            // Geolocation button handler
+            if (btn && countrySelect) {
+                btn.addEventListener('click', function () {
+                    if (!navigator.geolocation) {
+                        status.textContent = 'Geolocation is not supported by your browser.';
+                        status.style.display = 'block';
+                        return;
+                    }
+
+                    btn.disabled = true;
+                    text.textContent = 'Detecting your location...';
+                    status.style.display = 'none';
+
+                    navigator.geolocation.getCurrentPosition(
+                        async function (position) {
+                            const lat = position.coords.latitude;
+                            const lon = position.coords.longitude;
+                            sessionStorage.setItem('tg_user_lat', lat);
+                            sessionStorage.setItem('tg_user_lon', lon);
+
+                            try {
+                                const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
+                                const data = await res.json();
+                                const code = (data.countryCode || '').toUpperCase();
+                                sessionStorage.setItem('tg_user_country', data.countryName || code);
+
+                                if (code && countrySelect.querySelector(`option[value="${code}"]`) && countrySelect.value !== code) {
+                                    countrySelect.value = code;
+                                    text.textContent = `Found: ${data.countryName}`;
+                                    countrySelect.form.submit();
+                                } else {
+                                    applyDistancesAndSort(lat, lon);
+                                    if (mapInstance) initOrUpdateMap();
+                                    text.textContent = `Near you (${data.countryName || 'Located'})`;
+                                    btn.disabled = false;
+                                }
+                            } catch {
+                                applyDistancesAndSort(lat, lon);
+                                text.textContent = 'Sorted by nearest';
+                                btn.disabled = false;
+                            }
+                        },
+                        function () {
+                            status.textContent = 'Location permission denied. Please allow access or filter manually.';
+                            status.style.display = 'block';
+                            text.textContent = 'Find guides near me';
+                            btn.disabled = false;
+                        },
+                        { timeout: 8000 }
+                    );
+                });
+            }
+
+            // Interactive Leaflet Map View
+            let mapInstance = null;
+            function initOrUpdateMap() {
+                if (typeof L === 'undefined' || !grid) return;
+
+                if (mapInstance) {
+                    mapInstance.remove();
+                    mapInstance = null;
+                }
+
+                mapInstance = L.map('guidesMap').setView([30.0444, 31.2357], 5);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 18,
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(mapInstance);
+
+                const bounds = [];
+
+                // Add user pin if located
+                const uLat = parseFloat(sessionStorage.getItem('tg_user_lat'));
+                const uLon = parseFloat(sessionStorage.getItem('tg_user_lon'));
+                if (!isNaN(uLat) && !isNaN(uLon)) {
+                    const userMarker = L.circleMarker([uLat, uLon], {
+                        radius: 9,
+                        fillColor: '#0284c7',
+                        color: '#ffffff',
+                        weight: 3,
+                        fillOpacity: 1
+                    }).addTo(mapInstance);
+                    userMarker.bindPopup('<div class="tg-map-popup"><h4>📍 You are here</h4><p>Your current location</p></div>');
+                    bounds.push([uLat, uLon]);
+                }
+
+                // Add guide pins
+                const cards = Array.from(grid.querySelectorAll('.sg-card'));
+                cards.forEach((card, idx) => {
+                    const name = card.getAttribute('data-guide-name');
+                    const loc = card.getAttribute('data-guide-location');
+                    const price = card.getAttribute('data-guide-price');
+                    const rating = card.getAttribute('data-guide-rating');
+                    const url = card.getAttribute('data-guide-url');
+                    const dist = card.dataset.distanceKm && Number(card.dataset.distanceKm) < 999999
+                        ? ` · ${card.dataset.distanceKm} km away`
+                        : '';
+
+                    const coords = getCoordsForLocation(loc, idx);
+                    if (coords) {
+                        const marker = L.marker(coords).addTo(mapInstance);
+                        marker.bindPopup(`
+                            <div class="tg-map-popup">
+                                <h4>${name}</h4>
+                                <p>${loc}${dist}<br>★ ${rating} · <strong>${price}</strong> / hr</p>
+                                <a href="${url}">View profile</a>
+                            </div>
+                        `);
+                        bounds.push(coords);
+                    }
+                });
+
+                if (bounds.length > 0) {
+                    mapInstance.fitBounds(bounds, { padding: [45, 45], maxZoom: 12 });
+                }
+            }
+
+            if (listViewBtn && mapViewBtn && grid && mapWrapper) {
+                listViewBtn.addEventListener('click', function () {
+                    listViewBtn.classList.add('active');
+                    mapViewBtn.classList.remove('active');
+                    grid.style.display = '';
+                    mapWrapper.style.display = 'none';
+                });
+
+                mapViewBtn.addEventListener('click', function () {
+                    mapViewBtn.classList.add('active');
+                    listViewBtn.classList.remove('active');
+                    grid.style.display = 'none';
+                    mapWrapper.style.display = 'block';
+                    initOrUpdateMap();
+                    setTimeout(() => { if (mapInstance) mapInstance.invalidateSize(); }, 100);
+                });
+            }
+        })();
+    </script>
 }
