@@ -15,11 +15,9 @@
         gap: 12px;
         margin-bottom: 16px;
     }
-
-        .sg-results-bar .sg-count {
-            margin: 0;
-        }
-
+    .sg-results-bar .sg-count {
+        margin: 0;
+    }
     .sg-view-toggle {
         display: inline-flex;
         background: var(--tg-surface, #f1f5f9);
@@ -28,7 +26,6 @@
         padding: 4px;
         gap: 4px;
     }
-
     .sg-toggle-btn {
         border: none;
         background: transparent;
@@ -40,12 +37,10 @@
         cursor: pointer;
         transition: all 0.15s ease;
     }
-
-        .sg-toggle-btn.active {
-            background: var(--tg-primary, #0f766e);
-            color: #ffffff;
-        }
-
+    .sg-toggle-btn.active {
+        background: var(--tg-primary, #0f766e);
+        color: #ffffff;
+    }
     .sg-distance-badge {
         display: inline-flex;
         align-items: center;
@@ -58,12 +53,10 @@
         color: #0284c7;
         margin-bottom: 8px;
     }
-
     [data-theme="dark"] .sg-distance-badge {
         background: rgba(56, 189, 248, 0.16);
         color: #38bdf8;
     }
-
     #guidesMapWrapper {
         display: none;
         border-radius: 16px;
@@ -71,30 +64,25 @@
         border: 1px solid var(--tg-border, #e2e8f0);
         margin-bottom: 20px;
     }
-
     #guidesMap {
         height: 520px;
         width: 100%;
         z-index: 1;
     }
-
     [data-theme="dark"] #guidesMap .leaflet-tile-pane {
         filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
     }
-
     .tg-map-popup h4 {
         margin: 0 0 4px;
         font-size: 0.95rem;
         font-weight: 700;
         color: #0f172a;
     }
-
     .tg-map-popup p {
         margin: 0 0 8px;
         font-size: 0.82rem;
         color: #475569;
     }
-
     .tg-map-popup a {
         display: inline-block;
         padding: 5px 12px;
@@ -122,6 +110,17 @@
                     <span>📍</span> <span id="nearMeText">Find guides near me</span>
                 </button>
                 <p id="nearMeStatus" class="sg-small sg-muted" style="margin: -8px 0 12px; display: none;"></p>
+
+                <div class="sg-field" id="radiusField" style="display: none;">
+                    <label for="maxDistanceSelect">Distance range</label>
+                    <select id="maxDistanceSelect">
+                        <option value="25">Within 25 km</option>
+                        <option value="50" selected>Within 50 km</option>
+                        <option value="100">Within 100 km</option>
+                        <option value="200">Within 200 km</option>
+                        <option value="all">Any distance (All)</option>
+                    </select>
+                </div>
 
                 <div class="sg-field">
                     <label asp-for="CountryCode"></label>
@@ -209,6 +208,11 @@
             {
                 <div id="guidesMapWrapper">
                     <div id="guidesMap"></div>
+                </div>
+
+                <div id="noNearbyEmpty" class="sg-empty" style="display: none;">
+                    <h2 id="noNearbyTitle">No guides found within this distance.</h2>
+                    <p>Try selecting a wider distance range (e.g., 100 km or Any distance) from the sidebar.</p>
                 </div>
 
                 <div class="sg-grid" id="guidesGrid">
@@ -306,6 +310,10 @@
             const status = document.getElementById('nearMeStatus');
             const countrySelect = document.getElementById('CountryCode');
             const clearBtn = document.getElementById('clearFiltersBtn');
+            const radiusField = document.getElementById('radiusField');
+            const maxDistanceSelect = document.getElementById('maxDistanceSelect');
+            const noNearbyEmpty = document.getElementById('noNearbyEmpty');
+            const noNearbyTitle = document.getElementById('noNearbyTitle');
             const grid = document.getElementById('guidesGrid');
             const mapWrapper = document.getElementById('guidesMapWrapper');
             const listViewBtn = document.getElementById('listViewBtn');
@@ -357,7 +365,6 @@
                     }
                 }
                 if (!base) return null;
-                // Slight offset so multiple guides in the same city don't overlap on the map
                 const angle = (index * 137.5) * (Math.PI / 180);
                 const offset = 0.012 * ((index % 4) + 1);
                 return [base[0] + Math.cos(angle) * offset, base[1] + Math.sin(angle) * offset];
@@ -375,9 +382,54 @@
                 return Math.round(R * c);
             }
 
-            // Apply distances & sort cards by nearest if user coordinates exist
+            let mapInstance = null;
+
+            function filterByRadius() {
+                if (!grid || !maxDistanceSelect) return;
+                const val = maxDistanceSelect.value;
+                sessionStorage.setItem('tg_max_dist', val);
+                const maxKm = val === 'all' ? Infinity : Number(val);
+
+                const cards = Array.from(grid.querySelectorAll('.sg-card'));
+                let visibleCount = 0;
+
+                cards.forEach(card => {
+                    const dist = Number(card.dataset.distanceKm);
+                    const isWithin = isNaN(dist) || dist <= maxKm;
+                    card.style.display = isWithin ? '' : 'none';
+                    if (isWithin) visibleCount++;
+                });
+
+                if (countText) {
+                    const label = visibleCount === 1 ? '1 guide found' : `${visibleCount} guides found`;
+                    const rangeNote = val === 'all' ? '' : ` within ${val} km`;
+                    countText.textContent = `${label}${rangeNote} · sorted by nearest`;
+                }
+
+                if (noNearbyEmpty) {
+                    if (visibleCount === 0) {
+                        noNearbyTitle.textContent = `No guides found within ${val} km.`;
+                        noNearbyEmpty.style.display = 'block';
+                    } else {
+                        noNearbyEmpty.style.display = 'none';
+                    }
+                }
+
+                if (mapWrapper && mapWrapper.style.display === 'block') {
+                    initOrUpdateMap();
+                }
+            }
+
+            // Apply distances, sort by nearest, and filter by chosen radius
             function applyDistancesAndSort(userLat, userLon) {
                 if (!grid) return;
+                if (radiusField) radiusField.style.display = 'block';
+
+                const savedRadius = sessionStorage.getItem('tg_max_dist');
+                if (savedRadius && maxDistanceSelect) {
+                    maxDistanceSelect.value = savedRadius;
+                }
+
                 const cards = Array.from(grid.querySelectorAll('.sg-card'));
                 cards.forEach((card, idx) => {
                     const loc = card.getAttribute('data-guide-location');
@@ -396,9 +448,11 @@
                 cards.sort((a, b) => Number(a.dataset.distanceKm) - Number(b.dataset.distanceKm));
                 cards.forEach(card => grid.appendChild(card));
 
-                if (countText && !countText.textContent.includes('sorted by nearest')) {
-                    countText.textContent += ' · sorted by nearest';
-                }
+                filterByRadius();
+            }
+
+            if (maxDistanceSelect) {
+                maxDistanceSelect.addEventListener('change', filterByRadius);
             }
 
             // Restore saved user location from sessionStorage after country auto-submit
@@ -417,6 +471,7 @@
                     sessionStorage.removeItem('tg_user_lat');
                     sessionStorage.removeItem('tg_user_lon');
                     sessionStorage.removeItem('tg_user_country');
+                    sessionStorage.removeItem('tg_max_dist');
                 });
             }
 
@@ -439,6 +494,9 @@
                             const lon = position.coords.longitude;
                             sessionStorage.setItem('tg_user_lat', lat);
                             sessionStorage.setItem('tg_user_lon', lon);
+                            if (!sessionStorage.getItem('tg_max_dist')) {
+                                sessionStorage.setItem('tg_max_dist', '50');
+                            }
 
                             try {
                                 const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
@@ -474,7 +532,6 @@
             }
 
             // Interactive Leaflet Map View
-            let mapInstance = null;
             function initOrUpdateMap() {
                 if (typeof L === 'undefined' || !grid) return;
 
@@ -491,7 +548,7 @@
 
                 const bounds = [];
 
-                // Add user pin if located
+                // Add user pin & radius circle if located
                 const uLat = parseFloat(sessionStorage.getItem('tg_user_lat'));
                 const uLon = parseFloat(sessionStorage.getItem('tg_user_lon'));
                 if (!isNaN(uLat) && !isNaN(uLon)) {
@@ -504,11 +561,24 @@
                     }).addTo(mapInstance);
                     userMarker.bindPopup('<div class="tg-map-popup"><h4>📍 You are here</h4><p>Your current location</p></div>');
                     bounds.push([uLat, uLon]);
+
+                    const radiusVal = maxDistanceSelect ? maxDistanceSelect.value : 'all';
+                    if (radiusVal !== 'all') {
+                        L.circle([uLat, uLon], {
+                            radius: Number(radiusVal) * 1000,
+                            color: '#0284c7',
+                            fillColor: '#0284c7',
+                            fillOpacity: 0.08,
+                            weight: 1.5
+                        }).addTo(mapInstance);
+                    }
                 }
 
-                // Add guide pins
+                // Add visible guide pins only
                 const cards = Array.from(grid.querySelectorAll('.sg-card'));
                 cards.forEach((card, idx) => {
+                    if (card.style.display === 'none') return;
+
                     const name = card.getAttribute('data-guide-name');
                     const loc = card.getAttribute('data-guide-location');
                     const price = card.getAttribute('data-guide-price');

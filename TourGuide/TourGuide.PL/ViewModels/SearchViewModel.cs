@@ -43,9 +43,26 @@ public class SearchViewModel
     [BindNever] public int TotalPages { get; set; }
 
     public bool HasFilters =>
-        !string.IsNullOrWhiteSpace(CountryCode) || LanguageId.HasValue || SpecializationId.HasValue
-        || MinPrice.HasValue || MaxPrice.HasValue;
+        !string.IsNullOrWhiteSpace(Name)
+        || !string.IsNullOrWhiteSpace(CountryCode)
+        || LanguageId.HasValue
+        || SpecializationId.HasValue
+        || MinPrice.HasValue
+        || MaxPrice.HasValue;
 
     // Route values for a pager link that keeps the current filters.
-    public object RouteFor(int page) => new { CountryCode, LanguageId, SpecializationId, MinPrice, MaxPrice, page };
+    public object RouteFor(int page) => new
+    {
+        Name,
+        CountryCode,
+        LanguageId,
+        SpecializationId,
+        MinPrice,
+        MaxPrice,
+        page
+    };
+
+    [Display(Name = "Guide name")]
+    [StringLength(100)]
+    public string? Name { get; set; }
 }

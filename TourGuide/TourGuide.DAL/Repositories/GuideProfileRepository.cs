@@ -31,6 +31,14 @@ public partial class GuideProfileRepository
         IQueryable<GuideProfile> profiles = Set.AsNoTracking()
             .Where(Searchable);
 
+        if (!string.IsNullOrWhiteSpace(query.Name))
+        {
+            var name = query.Name.Trim();
+
+            profiles = profiles.Where(g =>
+                EF.Functions.Like(g.User.FullName, $"%{name}%"));
+        }
+
         if (!string.IsNullOrWhiteSpace(query.CountryCode))
         {
             var countryCode = query.CountryCode.Trim().ToUpperInvariant();
